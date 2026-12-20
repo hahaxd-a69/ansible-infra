@@ -1,0 +1,71 @@
+# Run from your laptop / Cloud Shell (not from Machine A, it doesn't exist yet)
+- name: Create GCP infrastructure (IaC)
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    gcp_auth: &gcp_auth
+      project: "{{ gcp_project }}"
+      auth_kind: serviceaccount
+      service_account_file: "{{ gcp_cred_file }}"
+  tasks:
+    - name: Firewall - allow HTTP/HTTPS
+      google.cloud.gcp_compute_firewall:
+        name: allow-web
+        allowed:
+          - ip_protocol: tcp
+            ports: ["80", "443", "50000"]
+        target_tags: [web]
+        source_ranges: ["0.0.0.0/0"]
+        <<: *gcp_auth
+        state: present
+
+    - name: Create boot disks (pd-standard)
+      google.cloud.gcp_compute_disk:
+        name: "{{ item.name }}-disk"
+        size_gb: "{{ item.size }}"
+        type: pd-standard
+        source_image: "{{ gcp_image }}"
+        zone: "{{ gcp_zone }}"
+        <<: *gcp_auth
+        state: present
+      loop: "{{ vms }}"
+      register: disks
+
+    - name: Reserve static external IPs
+      google.cloud.gcp_compute_address:
+        name: "{{ item.name }}-ip"
+        region: "{{ gcp_region }}"
+        <<: *gcp_auth
+        state: present
+      loop: "{{ vms }}"
+      register: ips
+
+    - name: Create VM instances
+      google.cloud.gcp_compute_instance:
+        name: "{{ item.0.name }}"
+        machine_type: "{{ item.0.type }}"
+        zone: "{{ gcp_zone }}"
+        disks:
+          - auto_delete: true
+            boot: true
+            source: "{{ item.1 }}"
+        network_interfaces:
+          - access_configs:
+              - name: External NAT
+                nat_ip: "{{ item.2 }}"
+                type: ONE_TO_ONE_NAT
+        tags:
+          items: [web]
+        <<: *gcp_auth
+        state: present
+      loop: "{{ vms | zip(disks.results, ips.results) | list }}"
+      loop_control:
+        label: "{{ item.0.name }}"
+
+    - name: Print IPs (put them in inventory + DNS)
+      debug:
+        msg: "{{ item.item.name }} => {{ item.address }}"
+      loop: "{{ ips.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
