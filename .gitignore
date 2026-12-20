@@ -1,0 +1,5 @@
+*.json
+.vault_pass
+*.retry
+.vagrant/
+*.log

@@ -1,0 +1,5 @@
+# Run on Machine A (controller) after 01-create-vms.yml
+- import_playbook: 02-setup-docker.yml
+- import_playbook: 03-machine-a.yml
+- import_playbook: 05-machine-c.yml
+- import_playbook: 04-machine-b.yml

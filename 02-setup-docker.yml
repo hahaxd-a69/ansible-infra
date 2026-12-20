@@ -1,0 +1,46 @@
+- name: Install Docker on all machines
+  hosts: all
+  become: true
+  tasks:
+    - name: Create swap file
+      command: "fallocate -l {{ '1G' if inventory_hostname == 'machine-b' else '2G' }} /swapfile"
+      args: { creates: /swapfile }
+      register: swap
+
+    - name: Enable swap
+      shell: chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+      when: swap.changed
+
+    - name: Swap on boot
+      lineinfile: { path: /etc/fstab, line: "/swapfile none swap sw 0 0" }
+
+    - name: Local DNS entries
+      blockinfile:
+        path: /etc/hosts
+        block: |
+          {{ ip_a }}  {{ jenkins_domain }}
+          {{ ip_b }}  {{ portainer_domain }} {{ traefik_domain }} {{ app_domain }}
+          {{ ip_c }}  {{ sonar_domain }}
+
+    - name: Base packages
+      apt:
+        name: [ca-certificates, curl, python3-pip, python3-docker]
+        update_cache: true
+
+    - name: Install Docker Engine + compose plugin
+      shell: curl -fsSL https://get.docker.com | sh
+      args:
+        creates: /usr/bin/docker
+
+    - name: Enable Docker
+      service: { name: docker, state: started, enabled: true }
+
+    - name: Add user to docker group
+      user:
+        name: vagrant
+        groups: docker
+        append: true
+
+    - name: Create shared docker network "proxy"
+      community.docker.docker_network:
+        name: proxy

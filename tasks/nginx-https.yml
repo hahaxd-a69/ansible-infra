@@ -1,0 +1,33 @@
+# Needs vars: site_domain, app_port  (self-signed HTTPS for local VMs)
+- name: Install Nginx + OpenSSL
+  apt: { name: [nginx, openssl], update_cache: true }
+
+- name: Remove default site
+  file: { path: /etc/nginx/sites-enabled/default, state: absent }
+
+- name: Cert folder
+  file: { path: /etc/nginx/ssl, state: directory }
+
+- name: Self-signed certificate
+  command: >
+    openssl req -x509 -nodes -days 365 -newkey rsa:2048
+    -keyout /etc/nginx/ssl/{{ site_domain }}.key
+    -out /etc/nginx/ssl/{{ site_domain }}.crt
+    -subj "/CN={{ site_domain }}"
+    -addext "subjectAltName=DNS:{{ site_domain }}"
+  args:
+    creates: "/etc/nginx/ssl/{{ site_domain }}.crt"
+
+- name: Nginx site
+  template:
+    src: templates/nginx-site.conf.j2
+    dest: "/etc/nginx/sites-available/{{ site_domain }}"
+
+- name: Enable site
+  file:
+    src: "/etc/nginx/sites-available/{{ site_domain }}"
+    dest: "/etc/nginx/sites-enabled/{{ site_domain }}"
+    state: link
+
+- name: Reload Nginx
+  shell: nginx -t && systemctl reload nginx
