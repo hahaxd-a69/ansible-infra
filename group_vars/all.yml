@@ -1,0 +1,19 @@
+# ===== GCP =====
+gcp_project: your-gcp-project-id
+gcp_region: asia-southeast1
+gcp_zone: asia-southeast1-b
+gcp_cred_file: ~/gcp-key.json          # Service Account key (DO NOT commit)
+gcp_image: projects/ubuntu-os-cloud/global/images/family/ubuntu-2204-lts
+
+vms:
+  - { name: machine-a, type: e2-standard-2, size: 60 }
+  - { name: machine-b, type: e2-medium,     size: 50 }
+  - { name: machine-c, type: e2-standard-2, size: 60 }
+
+# ===== Domain / HTTPS =====
+domain: yourdomain.com
+acme_email: you@example.com
+jenkins_domain: "jenkins.{{ domain }}"
+sonar_domain: "sonarqube.{{ domain }}"
+portainer_domain: "portainer.{{ domain }}"
+traefik_domain: "traefik.{{ domain }}"

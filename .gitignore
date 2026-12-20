@@ -1,0 +1,3 @@
+*.json
+.vault_pass
+*.retry

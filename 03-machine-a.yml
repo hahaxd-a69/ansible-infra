@@ -1,0 +1,48 @@
+- name: Machine A - Jenkins + Docker + Nginx (HTTPS)
+  hosts: machine_a
+  become: true
+  vars:
+    site_domain: "{{ jenkins_domain }}"
+    app_port: 8080
+  tasks:
+    - name: Ensure dir
+      file: { path: /opt/jenkins, state: directory }
+
+    - name: Write Dockerfile
+      copy:
+        dest: /opt/jenkins/Dockerfile
+        content: |
+          FROM jenkins/jenkins:lts
+          USER root
+          RUN apt-get update && apt-get install -y docker.io openssh-client && rm -rf /var/lib/apt/lists/*
+
+    - name: Build image
+      community.docker.docker_image:
+        name: jenkins-docker
+        tag: lts
+        source: build
+        build: { path: /opt/jenkins }
+
+    - name: Run Jenkins (only on localhost, Nginx exposes it)
+      community.docker.docker_container:
+        name: jenkins
+        image: jenkins-docker:lts
+        user: root
+        restart_policy: unless-stopped
+        ports:
+          - "127.0.0.1:8080:8080"
+          - "50000:50000"
+        volumes:
+          - jenkins_home:/var/jenkins_home
+          - /var/run/docker.sock:/var/run/docker.sock
+        env:
+          JENKINS_OPTS: "--prefix="
+
+    - import_tasks: tasks/nginx-https.yml
+
+    - name: Show initial admin password
+      shell: sleep 30; docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword
+      register: pw
+      changed_when: false
+      ignore_errors: true
+    - debug: { msg: "Jenkins initial password: {{ pw.stdout }}" }

@@ -1,0 +1,26 @@
+- name: Install Docker on all machines
+  hosts: all
+  become: true
+  tasks:
+    - name: Base packages
+      apt:
+        name: [ca-certificates, curl, python3-pip, python3-docker]
+        update_cache: true
+
+    - name: Install Docker Engine + compose plugin
+      shell: curl -fsSL https://get.docker.com | sh
+      args:
+        creates: /usr/bin/docker
+
+    - name: Enable Docker
+      service: { name: docker, state: started, enabled: true }
+
+    - name: Add user to docker group
+      user:
+        name: "{{ ansible_user | default(lookup('env','USER')) }}"
+        groups: docker
+        append: true
+
+    - name: Create shared docker network "proxy"
+      community.docker.docker_network:
+        name: proxy

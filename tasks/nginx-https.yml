@@ -1,0 +1,29 @@
+# Needs vars: site_domain, app_port
+- name: Install Nginx + Certbot
+  apt:
+    name: [nginx, certbot, python3-certbot-nginx]
+    update_cache: true
+
+- name: Remove default site
+  file: { path: /etc/nginx/sites-enabled/default, state: absent }
+
+- name: Nginx reverse proxy config
+  template:
+    src: templates/nginx-site.conf.j2
+    dest: "/etc/nginx/sites-available/{{ site_domain }}"
+
+- name: Enable site
+  file:
+    src: "/etc/nginx/sites-available/{{ site_domain }}"
+    dest: "/etc/nginx/sites-enabled/{{ site_domain }}"
+    state: link
+
+- name: Test & reload Nginx
+  shell: nginx -t && systemctl reload nginx
+
+- name: Issue Let's Encrypt certificate (HTTPS + redirect)
+  command: >
+    certbot --nginx -d {{ site_domain }} --non-interactive
+    --agree-tos -m {{ acme_email }} --redirect
+  args:
+    creates: "/etc/letsencrypt/live/{{ site_domain }}"

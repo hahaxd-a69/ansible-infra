@@ -1,0 +1,20 @@
+- name: Machine B - Docker + Traefik (Basic Auth) + Portainer
+  hosts: machine_b
+  become: true
+  vars_files:
+    - group_vars/vault.yml
+  tasks:
+    - name: Stack dir
+      file: { path: /opt/stack/letsencrypt, state: directory }
+
+    - name: acme.json with strict permissions
+      file: { path: /opt/stack/letsencrypt/acme.json, state: touch, mode: "0600" }
+
+    - name: Compose file
+      template:
+        src: templates/machine-b-compose.yml.j2
+        dest: /opt/stack/docker-compose.yml
+
+    - name: Start stack
+      command: docker compose up -d
+      args: { chdir: /opt/stack }
